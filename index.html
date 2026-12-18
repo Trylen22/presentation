@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConVision</title>
+<link rel="stylesheet" href="font.css">
+<style>
+  :root {
+    --serif: "Geist Serif", Georgia, serif;
+    --bg: #000; --fg: #f2f2f2; --dim: #bdbdbd; --line: rgba(255,255,255,.18); --pool: rgba(255,255,255,.17); --pool2: rgba(255,255,255,.05); --bar: rgba(255,255,255,.08); --baron: rgba(255,255,255,.6);
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: var(--serif); font-weight: 400; font-synthesis: none; color: var(--fg); user-select: none; }
+  body.light { --bg: #fff; --fg: #0a0a0a; --dim: #4a4a4a; --line: rgba(0,0,0,.16); --pool: rgba(0,0,0,.07); --pool2: rgba(0,0,0,.02); --bar: rgba(0,0,0,.08); --baron: rgba(0,0,0,.55); }
+  body.light .eye { filter: none; }
+  html, body, #stage { transition: background .4s; }
+  h1, h2 { font-weight: 400; margin: 0; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+           transform-origin: center; overflow: hidden; background: var(--bg); }
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden;
+           transition: opacity .6s ease, visibility 0s linear .6s; }
+  .scene.on { opacity: 1; visibility: visible; transition: opacity .6s ease; }
+  .bit { transition: opacity .6s ease, transform .6s ease; }
+  .bit.off { opacity: 0; transform: translateY(14px); pointer-events: none; }
+  .bit.gone { opacity: 0; }
+
+  .kicker { position: absolute; left: 120px; top: 78px; font-size: 24px; letter-spacing: .28em;
+            text-transform: uppercase; color: var(--dim); }
+  .kicker i { position: absolute; left: 0; top: 44px; height: 1px; width: max(520px, 100%); background: var(--line); }
+
+  /* objects: grayscale cutouts, each under its own light */
+  .obj { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .obj:before { content: ""; position: absolute; inset: -8% -14%;
+                background: radial-gradient(closest-side, var(--pool), var(--pool2) 55%, transparent); }
+  .obj img { position: relative; max-width: 100%; max-height: 100%;  }
+
+  /* 01 title */
+  .eye { position: absolute; left: 545px; top: 110px; width: 830px; filter: invert(1); opacity: .92; }
+  .title { position: absolute; left: 0; right: 0; top: 640px; text-align: center; font-size: 150px;
+           letter-spacing: -.01em; line-height: 1; }
+  .names { position: absolute; left: 0; right: 0; top: 860px; display: flex; justify-content: center; gap: 72px;
+           font-size: 34px; color: var(--dim); }
+
+  /* 02 recap */
+  .statement { position: absolute; left: 160px; top: 170px; width: 1600px; font-size: 58px; line-height: 1.16; }
+  .row { position: absolute; left: 160px; top: 440px; width: 1600px; height: 560px; }
+  .cell { position: absolute; top: 0; width: 280px; height: 560px; }
+  .cell .obj { left: 10px; top: 40px; width: 260px; height: 300px; }
+  .cell .cap { position: absolute; left: -20px; top: 420px; width: 320px; text-align: center; font-size: 28px; line-height: 1.3; }
+  .cell .cap span { display: block; margin-top: 10px; font-size: 22px; text-wrap: balance; color: var(--dim); }
+  .cell .cap:before { content: ""; position: absolute; left: 0; right: 0; top: -24px; height: 1px; background: var(--line); }
+  .pair { left: 0; top: 40px; width: 280px; height: 300px; }
+  .pair .a { position: absolute; left: -20px; top: 60px; width: 190px; height: 190px; }
+  .pair .b { position: absolute; left: 130px; top: 40px; width: 170px; height: 170px; }
+  .encl { left: 560px; top: 380px; width: 800px; height: 560px; }
+  .desk { position: absolute; left: 160px; top: 960px; width: 1600px; text-align: center; font-size: 34px; color: var(--dim); }
+
+  /* timeline (fall) */
+  .tl { position: absolute; left: 160px; top: 330px; width: 1600px; height: 1px; background: var(--line); }
+  .stop { position: absolute; top: 321px; width: 250px; }
+  .stop .drop { position: absolute; left: 0; top: 220px; width: 2px; margin-left: -1px; height: 300px; background: var(--fg);
+                transform-origin: top; transform: scaleY(0); transition: transform .8s cubic-bezier(.4,0,.2,1) .35s; }
+  .stop .note { position: absolute; left: 0; top: 548px; width: 260px; font-size: 32px; line-height: 1.2; color: var(--fg);
+                opacity: 0; transition: opacity .5s ease 1.05s; }
+  .stop:not(.off) .drop { transform: scaleY(1); }
+  .stop:not(.off) .note { opacity: 1; }
+  body.still .stop .drop, body.still .stop .note { transition: none; }
+  .stop .dot { position: absolute; left: 0; top: 0; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%;
+               background: var(--bg); border: 2px solid var(--fg); box-sizing: border-box; }
+  .stop .yr { position: absolute; left: 0; top: -62px; font-size: 24px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .stop .tx { position: absolute; left: 0; top: 56px; width: 245px; font-size: 34px; line-height: 1.22; }
+  .fallhead, .winhead { position: absolute; left: 160px; top: 170px; font-size: 96px; line-height: 1; }
+
+  /* gantt (winter) */
+  .gantt { position: absolute; left: 160px; top: 180px; width: 1600px; height: 800px; }
+  .gm { position: absolute; top: 0; font-size: 24px; letter-spacing: .24em; text-transform: uppercase; color: var(--dim); }
+  .gm:before { content: ""; position: absolute; left: 0; top: 44px; width: 1px; height: 720px; background: var(--line); }
+  .gr { position: absolute; left: 0; width: 1600px; height: 84px; }
+  .gr .bar { position: absolute; top: 50px; height: 6px; background: var(--fg); }
+  .gr .lab { position: absolute; top: 0; font-size: 34px; white-space: nowrap; }
+  .gr .lab small { font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); margin-left: 22px; }
+  .gbreak { position: absolute; top: 44px; height: 720px;
+            background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 14px); }
+  .gbreak span { position: absolute; left: 0; right: 0; bottom: -40px; text-align: center; font-size: 20px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .gend { position: absolute; top: 44px; width: 2px; height: 720px; background: var(--fg); }
+  .gend span { position: absolute; left: -200px; width: 186px; top: -44px; text-align: right; font-size: 24px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
+
+  /* 03 parts ordered */
+  .bom { position: absolute; left: 160px; top: 230px; width: 1600px; border-collapse: collapse; }
+  .bom td { padding: 30px 0; border-top: 1px solid var(--line); vertical-align: baseline; }
+  .bom tr:last-child td { border-bottom: 1px solid var(--line); }
+  .bom .n { width: 90px; font-size: 26px; color: var(--dim); letter-spacing: .1em; }
+  .bom .p { font-size: 46px; }
+  .bom .s { font-size: 28px; color: var(--dim); padding-left: 40px; }
+  .bom .c { text-align: right; font-size: 46px; font-variant-numeric: tabular-nums; }
+  .total { position: absolute; left: 160px; top: 860px; width: 1600px; display: flex; justify-content: space-between; align-items: baseline; }
+  .total span { font-size: 24px; letter-spacing: .28em; text-transform: uppercase; color: var(--dim); }
+  .total b { font-weight: 400; font-size: 96px; font-variant-numeric: tabular-nums; }
+
+  /* 06 panel */
+  .panelimg { position: absolute; left: 160px; top: 190px; width: 820px; height: 811px; object-fit: cover; }
+  .plist { position: absolute; left: 1080px; top: 230px; width: 680px; margin: 0; padding: 0; list-style: none; }
+  .plist li { padding: 24px 0 26px; border-top: 1px solid var(--line); font-size: 40px; }
+  .plist li:last-child { border-bottom: 1px solid var(--line); }
+  .plist li span { display: block; margin-top: 8px; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+
+  /* wiring */
+  .wiring { position: absolute; left: 1920px; top: 16px; height: 1028px; transform: translateX(-100%); margin-left: -150px; background: #fff; }
+  .wscene .kicker i { width: 300px; top: 82px; }
+  .url { position: absolute; left: 120px; bottom: 90px; width: 540px; font-size: 26px; line-height: 1.4; color: var(--dim); }
+
+  /* remains */
+  .todo { position: absolute; left: 160px; top: 230px; width: 760px; margin: 0; padding: 0; list-style: none; }
+  .todo li { position: relative; padding: 28px 0 30px 90px; border-top: 1px solid var(--line); font-size: 50px; line-height: 1.15; }
+  .todo li:last-child { border-bottom: 1px solid var(--line); }
+  .todo li b { position: absolute; left: 0; top: 48px; font-weight: 400; font-size: 26px; letter-spacing: .1em; color: var(--dim); }
+  .due { position: absolute; left: 1080px; top: 230px; width: 680px; border-collapse: collapse; }
+  .due td { padding: 17px 0; border-top: 1px solid var(--line); font-size: 30px; vertical-align: baseline; }
+  .due tr:last-child td { border-bottom: 1px solid var(--line); }
+  .due td:first-child { width: 150px; font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .due tr.big td:last-child { font-size: 34px; }
+
+  #bars { position: absolute; left: 120px; right: 120px; bottom: 18px; display: flex; gap: 10px; transition: opacity .4s; }
+  #bars div { flex: 1; height: 2px; background: var(--bar); }
+  #bars div.on { background: var(--baron); }
+  body.idle #bars { opacity: 0; }
+  body.idle { cursor: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 01 title -->
+  <section class="scene" data-steps="0">
+    <img class="eye" src="img/eye.png" alt="">
+    <h1 class="title">ConVision</h1>
+    <div class="names"><span>Jude Storch</span><span>Trevor Martin</span><span>Matt Williamson</span><span>Trylen Stephens</span></div>
+  </section>
+
+  <!-- 02 recap -->
+  <section class="scene" data-steps="6">
+    <div class="kicker">Recap<i></i></div>
+    <h2 class="statement">We aim to develop an end-to-end system that someone can dump screws and bolts into, and get sorted fasteners out.</h2>
+
+    <div class="row">
+      <div class="cell bit" data-in="1" data-out="6" style="left:0">
+        <div class="obj"><img src="img/hopper.png" alt="Loader"></div>
+        <div class="cap">Loader</div>
+      </div>
+      <div class="cell bit" data-in="2" data-out="6" style="left:330px">
+        <div class="obj"><img src="img/rotary.png" alt="Rotary disc"></div>
+        <div class="cap">Rotary disc<span>Delivers fasteners to the camera</span></div>
+      </div>
+      <div class="cell bit" data-in="3" data-out="6" style="left:660px">
+        <div class="obj"><img src="img/camera.png" alt="Camera"></div>
+        <div class="cap">Camera</div>
+      </div>
+      <div class="cell bit" data-in="4" data-out="6" style="left:990px">
+        <div class="obj"><img src="img/tray.png" alt="Tilt tray" style="max-height:78%"></div>
+        <div class="cap">Tilt tray<span>Sorts each fastener</span></div>
+      </div>
+      <div class="cell bit" data-in="5" data-out="6" style="left:1320px">
+        <div class="obj pair"><div class="obj a"><img src="img/jetson.png" alt="Jetson"></div>
+          <div class="obj b"><img src="img/plc.png" alt="PLC"></div></div>
+        <div class="cap">Jetson Nano + PLC<span>Classifies and reports to the PLC</span></div>
+      </div>
+    </div>
+
+    <div class="obj encl bit" data-in="6"><img src="img/enclosure.png" alt="Enclosure"></div>
+    <div class="desk bit" data-in="6">The entire process sits inside a box that fits on a standard home desk.</div>
+  </section>
+
+  <!-- 03 fall -->
+  <section class="scene" data-steps="6">
+    <div class="kicker">Fall<i></i></div>
+    <div class="tl"></div>
+    <div class="stop bit" data-in="1" style="left:160px"><i class="dot"></i><div class="yr">Sep 29</div><div class="tx">Selected an initial concept</div><i class="drop"></i><div class="note">Conveyor</div></div>
+    <div class="stop bit" data-in="2" style="left:460px"><i class="dot"></i><div class="yr">Oct 14</div><div class="tx">Iterated and optimized the idea</div><i class="drop"></i><div class="note">Tilt tray</div></div>
+    <div class="stop bit" data-in="3" style="left:760px"><i class="dot"></i><div class="yr">Oct 21</div><div class="tx">Researched relevant projects</div><i class="drop"></i><div class="note">Classification paper</div></div>
+    <div class="stop bit" data-in="4" style="left:1060px"><i class="dot"></i><div class="yr">Oct 26</div><div class="tx">3D simulations selected the hopper</div><i class="drop"></i><div class="note">Cool experiment</div></div>
+    <div class="stop bit" data-in="5" style="left:1360px"><i class="dot"></i><div class="yr">Nov 9</div><div class="tx">3D printed the winner</div><i class="drop"></i><div class="note">Surprisingly functional</div></div>
+    <div class="stop bit" data-in="6" style="left:1660px"><i class="dot"></i><div class="yr">Dec 15</div><div class="tx">Wiring diagram</div><i class="drop"></i><div class="note">Shown next slide</div></div>
+  </section>
+
+  <!-- wiring diagram -->
+  <section class="scene wscene" data-steps="0">
+    <div class="kicker">Wiring<br>diagram<i></i></div>
+    <img class="wiring" src="img/wiring-slide.svg" alt="ConVision wiring, Rev 2">
+    <div class="url">Designed by Matt Williamson<br>Rev 1 by Trylen Stephens</div>
+  </section>
+
+  <!-- 05 parts ordered -->
+  <section class="scene" data-steps="0">
+    <div class="kicker">Parts ordered<i></i></div>
+    <table class="bom">
+      <tr><td class="n">01</td><td class="p">Camera</td><td class="s">SVPRO 8MP USB, 5–50 mm varifocal lens</td><td class="c">$78.99</td></tr>
+      <tr><td class="n">02</td><td class="p">24 V supply</td><td class="s">NDR-240-24, 240 W DIN rail</td><td class="c">$45.99</td></tr>
+      <tr><td class="n">03</td><td class="p">12 V supply</td><td class="s">NDR-120-12, 120 W DIN rail</td><td class="c">$37.89</td></tr>
+      <tr><td class="n">04</td><td class="p">Ferrule crimper</td><td class="s">Ratcheting crimper, 1800 ferrules</td><td class="c">$15.99</td></tr>
+    </table>
+    <div class="total"><span>Total</span><b>$178.86</b></div>
+  </section>
+
+  <!-- 06 preliminary panel -->
+  <section class="scene" data-steps="0">
+    <div class="kicker">Preliminary panel design<i></i></div>
+    <img class="panelimg" src="img/panel.jpg" alt="Preliminary panel layout">
+    <ul class="plist">
+      <li>Stepper drives ×3<span>Leadshine DM542</span></li>
+      <li>Ethernet switch<span>Stride SE2-SW5U</span></li>
+      <li>24 V supply<span>NDR-240-24</span></li>
+      <li>12 V supply<span>NDR-120-12</span></li>
+      <li>PLC<span>BRX BX-DM1E-18ED23-D</span></li>
+    </ul>
+  </section>
+
+  <!-- 04 winter -->
+  <section class="scene" data-steps="8">
+    <div class="kicker">Winter<i></i></div>
+    <div class="gantt">
+      <div class="gbreak" style="left:83px;width:333px"><span>Christmas break</span></div>
+      <div class="gm" style="left:0px">Dec</div>
+      <div class="gm" style="left:374px">Jan</div>
+      <div class="gm" style="left:1018px">Feb</div>
+      <div class="gr bit" data-in="1" style="top:80px"><div class="lab" style="left:62px">Bit schema<small>Jude</small></div><div class="bar" style="left:62px;width:457px"></div></div>
+      <div class="gr bit" data-in="2" style="top:168px"><div class="lab" style="left:62px">Housing model and drawings<small>Trevor</small></div><div class="bar" style="left:62px;width:603px"></div></div>
+      <div class="gr bit" data-in="3" style="top:256px"><div class="lab" style="left:83px">Classification<small>Trylen</small></div><div class="bar" style="left:83px;width:686px"></div></div>
+      <div class="gr bit" data-in="4" style="top:344px"><div class="lab" style="left:769px">Communications<small>Trylen</small></div><div class="bar" style="left:769px;width:332px"></div></div>
+      <div class="gr bit" data-in="5" style="top:432px"><div class="lab" style="left:436px">SCADA<small>Matt</small></div><div class="bar" style="left:436px;width:665px"></div></div>
+      <div class="gr bit" data-in="6" style="top:520px"><div class="lab" style="left:935px">Construction<small>All</small></div><div class="bar" style="left:935px;width:603px"></div></div>
+      <div class="gr bit" data-in="7" style="top:608px"><div class="lab" style="left:935px">Electrical testing<small>All</small></div><div class="bar" style="left:935px;width:603px"></div></div>
+      <div class="gr bit" data-in="8" style="top:696px"><div class="lab" style="right:86px;text-align:right">Setup<small>All</small></div><div class="bar" style="left:1247px;width:291px"></div></div>
+      <div class="gend" style="left:1538px"><span>Stage 1 · Feb 26</span></div>
+    </div>
+  </section>
+
+  <!-- what remains -->
+  <section class="scene" data-steps="0">
+    <div class="kicker">What remains to be done<i></i></div>
+    <ul class="todo">
+      <li><b>01</b>Finalize SCADA design</li>
+      <li><b>02</b>Refine code on the Jetson</li>
+      <li><b>03</b>3D print supporting components</li>
+      <li><b>04</b>Update documentation</li>
+    </ul>
+    <table class="due">
+      <tr><td>Jan 5</td><td>FMEA</td></tr>
+      <tr><td>Jan 26</td><td>Career center summary</td></tr>
+      <tr><td>Jan 26</td><td>Field trip summary</td></tr>
+      <tr><td>Feb 2</td><td>Design review</td></tr>
+      <tr><td>Feb 23</td><td>I/O configuration</td></tr>
+      <tr><td>Feb 27</td><td>Peer review</td></tr>
+      <tr><td>Mar 2</td><td>Stage 1 final report</td></tr>
+      <tr><td>Mar 2</td><td>Performance validation</td></tr>
+    </table>
+  </section>
+
+  <!-- questions -->
+  <section class="scene" data-steps="0">
+    <img class="eye" src="img/eye.png" alt="">
+    <h1 class="title">Questions</h1>
+  </section>
+
+  <div id="bars"></div>
+</div>
+
+<script>
+const stage = document.getElementById('stage');
+const scenes = [...document.querySelectorAll('.scene')];
+const bars = document.getElementById('bars');
+bars.innerHTML = scenes.map(() => '<div></div>').join('');
+let si = 0, step = 0;
+
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(-50%,-50%) scale(${k})`;
+}
+function show() {
+  scenes.forEach((s, i) => s.classList.toggle('on', i === si));
+  [...bars.children].forEach((b, i) => b.classList.toggle('on', i <= si));
+  scenes[si].querySelectorAll('.bit').forEach(b => {
+    const inn = +(b.dataset.in || 0), out = b.dataset.out ? +b.dataset.out : Infinity;
+    b.classList.toggle('off', step < inn);
+    b.classList.toggle('gone', step >= out);
+  });
+  history.replaceState(null, '', `#${si + 1}.${step}`);
+}
+function go(d) {
+  const max = +scenes[si].dataset.steps;
+  if (d > 0) { if (step < max) step++; else if (si < scenes.length - 1) { si++; step = 0; } }
+  else { if (step > 0) step--; else if (si > 0) { si--; step = +scenes[si].dataset.steps; } }
+  show();
+}
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
+  else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if (e.key === 'l') { document.body.classList.toggle('light'); localStorage.cvLight = document.body.classList.contains('light') ? 1 : ''; }
+  else if (e.key === 'Home') { si = 0; step = 0; show(); }
+});
+addEventListener('click', e => go(e.clientX < innerWidth / 4 ? -1 : 1));
+let idle; addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idle);
+  idle = setTimeout(() => document.body.classList.add('idle'), 1800); });
+addEventListener('resize', fit);
+const m = location.hash.match(/^#(\d+)\.(\d+)/);
+if (m) { si = Math.min(scenes.length - 1, +m[1] - 1); step = Math.min(+scenes[si].dataset.steps, +m[2]); }
+if (localStorage.cvLight || new URLSearchParams(location.search).has('light')) document.body.classList.add('light');
+fit(); show();
+</script>
+</body>
+</html>
